@@ -1,0 +1,17 @@
+# Scenario 4 — PRIMARY
+# Loaded from /etc/my.cnf.d/zz-chaos.cnf after the image defaults.
+[mysqld]
+default_authentication_plugin = mysql_native_password
+server_id  = 1
+log_bin    = mysql-bin
+binlog_format = ROW
+gtid_mode = ON
+enforce_gtid_consistency = ON
+
+# WRITESET dependency tracking lets the replica parallelise INDEPENDENT transactions.
+# That is what makes the single huge DELETE's serialization barrier the visible
+# problem: everything that must respect commit order stacks up behind it.
+# (Deprecated in 8.0.35+ — harmless warning on 8.0.45; REMOVED in 8.4, where WRITESET
+#  is the unconditional default. See SOLUTION.md.)
+binlog_transaction_dependency_tracking = WRITESET
+transaction_write_set_extraction       = XXHASH64

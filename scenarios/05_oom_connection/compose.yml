@@ -1,0 +1,44 @@
+# Scenario 5 — OOM Killer connection spike  (Percona Server 8.0, hard 2 GiB cap)
+# Project: pc-chaos-05
+services:
+  db:
+    image: ${PERCONA_IMAGE:-docker.io/percona/percona-server:8.0}
+    container_name: pc-chaos-05-db
+    hostname: db
+    # Hard cgroup-v2 memory ceiling. The host has no swap, so hitting this wall
+    # triggers the cgroup OOM killer immediately (no swap cushion). podman-compose
+    # 1.5.0 emits this as `podman -m 2g`.
+    mem_limit: 2g
+    # Raise the process/thread cap above podman's default 2048 so mysqld can spawn
+    # one thread per connection for the spike (otherwise it fails with "can't create
+    # thread" before it can OOM on memory — the wrong failure mode).
+    pids_limit: 6000
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:-chaos}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: chaos
+    volumes:
+      - ./my.cnf:/etc/my.cnf.d/zz-chaos.cnf:ro
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASS:-chaos}", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  client:
+    build:
+      context: ../../client
+    image: localhost/pc-chaos-client:latest
+    container_name: pc-chaos-05-client
+    depends_on:
+      - db
+    # The client forks thousands of mysql clients for the connection spike.
+    pids_limit: 8000
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/scenario:ro
+
+volumes:
+  db-data:

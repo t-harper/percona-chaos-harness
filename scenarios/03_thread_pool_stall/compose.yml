@@ -1,0 +1,36 @@
+# Scenario 3 — Thread Pool Stall vs Adaptive Hash Index latch  (Percona Server 8.0)
+# Project: pc-chaos-03
+# NOTE: the brief specified Percona Server 5.7; we use 8.0 ("most recent") — the
+# Percona Thread Pool and Adaptive Hash Index both ship in 8.0. See SOLUTION.md.
+services:
+  db:
+    image: ${PERCONA_IMAGE:-docker.io/percona/percona-server:8.0}
+    container_name: pc-chaos-03-db
+    hostname: db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:-chaos}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: bench
+    volumes:
+      - ./my.cnf:/etc/my.cnf.d/zz-chaos.cnf:ro
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASS:-chaos}", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  client:
+    build:
+      context: ../../client
+    image: localhost/pc-chaos-client:latest
+    container_name: pc-chaos-03-client
+    depends_on:
+      - db
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/scenario:ro
+
+volumes:
+  db-data:

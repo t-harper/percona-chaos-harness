@@ -1,0 +1,39 @@
+# client/Containerfile — reusable load-generation + diagnostics container.
+#
+# Bundles everything the attack scripts and a DBA need, and NOTHING from Oracle:
+#   * percona-server-client  — Percona's GPL build of mysql / mysqladmin / mysqlslap
+#   * percona-toolkit        — pt-heartbeat, pt-summary, pt-mysql-summary, …
+#   * sysbench               — concurrent OLTP load generator (GPL, Kopytov/Percona)
+#   * perl-DBD-MySQL         — required by pt-heartbeat on EL9 (common gotcha)
+#   * python3                — fallback connection-storm driver (scenario 5)
+#
+# The same image is built once and reused (layer-cached) by every scenario's
+# compose project, where it runs as a long-lived `sleep infinity` service that
+# the harness drives via `podman exec`.
+FROM docker.io/library/almalinux:9
+
+# Disable the distro 'mysql' module (Oracle MySQL Community) so it cannot shadow
+# the Percona client packages, then wire up the Percona repositories.
+RUN dnf -y install https://repo.percona.com/yum/percona-release-latest.noarch.rpm \
+ && dnf -y module disable mysql || true \
+ && percona-release setup -y ps-80 \
+ && percona-release enable tools release \
+ && dnf -y install epel-release \
+ && dnf -y install \
+      percona-server-client \
+      percona-toolkit \
+      sysbench \
+      perl-DBD-MySQL \
+      python3 \
+      procps-ng \
+      iproute \
+      bc \
+      gettext \
+ && dnf clean all \
+ && rm -rf /var/cache/dnf
+
+# Sanity: fail the build early if a critical tool is missing.
+RUN command -v mysql && command -v mysqladmin && command -v mysqlslap \
+ && command -v sysbench && command -v pt-heartbeat
+
+CMD ["sleep", "infinity"]

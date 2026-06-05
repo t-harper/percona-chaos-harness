@@ -1,0 +1,56 @@
+# Scenario 4 — Multi-Threaded Replica dependency starvation  (Percona Server 8.0 x2)
+# Project: pc-chaos-04   —   primary + parallel replica + client
+services:
+  primary:
+    image: ${PERCONA_IMAGE:-docker.io/percona/percona-server:8.0}
+    container_name: pc-chaos-04-primary
+    hostname: primary
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:-chaos}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: chaos
+    volumes:
+      - ./primary.cnf:/etc/my.cnf.d/zz-chaos.cnf:ro
+      - ./init/primary:/docker-entrypoint-initdb.d:ro
+      - primary-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASS:-chaos}", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  replica:
+    image: ${PERCONA_IMAGE:-docker.io/percona/percona-server:8.0}
+    container_name: pc-chaos-04-replica
+    hostname: replica
+    depends_on:
+      - primary
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:-chaos}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: chaos
+    volumes:
+      - ./replica.cnf:/etc/my.cnf.d/zz-chaos.cnf:ro
+      - ./init/replica:/docker-entrypoint-initdb.d:ro
+      - replica-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASS:-chaos}", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  client:
+    build:
+      context: ../../client
+    image: localhost/pc-chaos-client:latest
+    container_name: pc-chaos-04-client
+    depends_on:
+      - primary
+      - replica
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/scenario:ro
+
+volumes:
+  primary-data:
+  replica-data:

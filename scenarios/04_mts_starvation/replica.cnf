@@ -1,0 +1,18 @@
+# Scenario 4 — REPLICA  (parallel applier)
+# Loaded from /etc/my.cnf.d/zz-chaos.cnf after the image defaults.
+[mysqld]
+default_authentication_plugin = mysql_native_password
+server_id = 2
+gtid_mode = ON
+enforce_gtid_consistency = ON
+log_bin = mysql-bin
+log_replica_updates = ON
+relay_log = relay-bin
+read_only = ON              # SUPER (root/entrypoint) can still write during init
+
+# Parallel replication: SIXTEEN applier workers, logical-clock scheduling, commit
+# order preserved. The whole point of the scenario is that 15 of these sit idle
+# while one chews through the giant DELETE.
+replica_parallel_workers      = 16
+replica_parallel_type         = LOGICAL_CLOCK
+replica_preserve_commit_order = ON

@@ -1,0 +1,34 @@
+# Scenario 1 — MDL Poison Pill  (Percona Server 8.0)
+# Project: pc-chaos-01
+services:
+  db:
+    image: ${PERCONA_IMAGE:-docker.io/percona/percona-server:8.0}
+    container_name: pc-chaos-01-db
+    hostname: db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS:-chaos}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: chaos
+    volumes:
+      - ./my.cnf:/etc/my.cnf.d/zz-chaos.cnf:ro
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASS:-chaos}", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  client:
+    build:
+      context: ../../client
+    image: localhost/pc-chaos-client:latest
+    container_name: pc-chaos-01-client
+    depends_on:
+      - db
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./:/scenario:ro
+
+volumes:
+  db-data:

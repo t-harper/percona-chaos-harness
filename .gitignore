@@ -1,0 +1,8 @@
+# transient run artifacts
+*.log
+.runtime/
+/tmp-*
+# editor / OS noise
+*.swp
+*~
+.DS_Store
